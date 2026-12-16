@@ -121,6 +121,12 @@
   // jordanrblum.com's hero); triple again to morph back. Falls back to the
   // classic party pulse when motion is reduced or three.js can't load/run.
   const logoPanel = document.querySelector('.logo-panel');
+  const logoExit = document.querySelector('.logo-exit');
+  const filmTools = document.querySelector('#film-tools');
+  const grain = filmTools.querySelector('[data-grain]');
+  const play = filmTools.querySelector('[data-catch]');
+  const stage = document.querySelector('[data-link-stage]');
+  const footer = document.querySelector('.site-footer');
   let clayEggPromise;
   let clayActive = false;
   let lastClayTap = 0;
@@ -145,21 +151,23 @@
   };
 
   const toggleClayEgg = () => {
-    if (reducedMotion.matches || !logoPanel) {
+    if (!clayActive && (reducedMotion.matches || !logoPanel)) {
       logoParty();
       return;
     }
 
     loadClayEgg().then(
       (egg) => {
-        if (!clayActive) {
-          clayActive = true;
+        if (catchGame) return;
+        clayActive = !clayActive;
+        logoExit.hidden = !clayActive;
+        play.disabled = clayActive;
+        if (clayActive) {
           finishLogoReplay();
           egg.morphIn();
           logoPanel.classList.add('is-clay');
           showToast('Clay mode. Grab it.');
         } else {
-          clayActive = false;
           logoPanel.classList.remove('is-clay');
           egg.morphOut();
         }
@@ -168,10 +176,14 @@
     );
   };
 
-  document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape') return;
+  const restoreLogo = () => {
     if (clayActive) toggleClayEgg();
     catchGame?.stop?.();
+    if (document.activeElement === logoExit) logoButton.focus({ preventScroll: true });
+  };
+  logoExit.addEventListener('click', restoreLogo);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !document.querySelector(':popover-open, dialog[open]')) restoreLogo();
   });
 
   // Long-press remains a shortcut to the discoverable link slot machine.
@@ -205,34 +217,53 @@
   // phones open a context menu on long-press; Lucky Links owns that gesture
   logoButton?.addEventListener('contextmenu', (event) => event.preventDefault());
 
-  // Catch the letters: "bbb" or a phone shake drops the logo pieces like
+  // Catch the letters: the film menu, "bbb" or a shake drops the pieces like
   // Tetris blocks to drag back home. The game loads only when it fires.
   let catchGame = null;
 
   const startCatch = () => {
-    if (catchGame || clayActive || !logoPanel) return;
-    catchGame = {};
+    if (catchGame || clayActive || !logoPanel || document.querySelector('dialog[open]')) return;
+    filmTools.hidePopover();
+    logoClicks = 0;
+    catchGame = { stop: () => { catchGame = null; } };
+    const pending = catchGame;
     finishLogoReplay();
     import('./catch-letters.js').then(
       ({ catchLetters }) => {
+        if (catchGame !== pending) return;
+        if (document.querySelector('dialog[open]')) {
+          catchGame = null;
+          return;
+        }
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        stage.inert = true;
+        footer.inert = true;
+        logoButton.focus({ preventScroll: true });
+        logoExit.hidden = false;
         catchGame = catchLetters(document.querySelector('.brand-mark'), {
           onWin: () => logoParty('Rebuilt. blumblumblum, good as new.'),
           onEnd: () => {
             catchGame = null;
             logoPanel.classList.remove('is-catching');
+            logoExit.hidden = true;
+            stage.inert = false;
+            footer.inert = false;
+            toast.classList.remove('is-visible');
           },
         });
         logoPanel.classList.add('is-catching');
-        showToast('Catch the letters! Drag them home.');
+        showToast('Tap or drag the letters home.');
       },
       () => {
+        if (catchGame !== pending) return;
         catchGame = null;
+        showToast('Couldn’t load the letters. Try again.');
       },
     );
   };
 
   // A shake is a few hard jolts in quick succession. iOS only allows motion
-  // after a permission prompt from a gesture, so it's asked from the hint.
+  // after a permission prompt from a deliberate opt-in.
   let shakes = 0;
   let shakeAt = 0;
   let lastMotion;
@@ -272,8 +303,9 @@
       delete root.dataset.darkroom;
     }
 
+    grain.setAttribute('aria-checked', String(enabled));
     saveDarkroom(enabled);
-    showToast(enabled ? 'Darkroom mode developed.' : 'Back into the daylight.');
+    if (!filmTools.matches(':popover-open')) showToast(enabled ? 'Darkroom mode developed.' : 'Back into the daylight.');
   };
 
   let keywordBuffer = '';
@@ -288,7 +320,8 @@
       target.tagName === 'SELECT'
     );
 
-    if (isTyping || event.metaKey || event.ctrlKey || event.altKey || event.key.length !== 1) return;
+    if (isTyping || event.isComposing || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key.length !== 1 || document.querySelector('dialog[open]')) return;
 
     const key = event.key.toLowerCase();
     const now = Date.now();
@@ -306,12 +339,28 @@
     }
   });
 
-  document.querySelector('[data-grain-hint]')?.addEventListener('click', () => {
-    showToast('A hint: type “grain” anywhere on the page.');
-    askForMotion?.call(window.DeviceMotionEvent).then((state) => {
-      if (state === 'granted') listenForShake();
-    }, () => {});
-  });
+  document.querySelector('[data-grain-hint]').hidden = false;
+  grain.setAttribute('aria-checked', String(root.dataset.darkroom === 'on'));
+  grain.addEventListener('click', toggleDarkroom);
+  play.addEventListener('click', startCatch);
+  if (askForMotion) {
+    const shake = filmTools.querySelector('[data-shake]');
+    shake.hidden = false;
+    shake.addEventListener('click', async () => {
+      filmTools.hidePopover();
+      try {
+        if (await askForMotion.call(window.DeviceMotionEvent) === 'granted') {
+          listenForShake();
+          shake.hidden = true;
+          showToast('Shake to catch the letters.');
+          return;
+        }
+      } catch {
+        // Device motion may be restricted even after a user gesture.
+      }
+      showToast('Motion unavailable. Choose “Catch the letters” instead.');
+    });
+  }
 
   const playlistOpen = document.querySelector('[data-playlist-open]');
   const playlistDialog = document.querySelector('#playlist-dialog');

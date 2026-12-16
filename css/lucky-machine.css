@@ -163,7 +163,7 @@
 .lucky-ticket-art > svg { width: 100%; height: 100%; }
 .lucky-ticket-art .equalizer { transform: scale(.65); }
 @media (prefers-reduced-motion: reduce) {
-  .lucky-lever-arm { transition: none; }
+  .lucky-machine * { transition: none !important; }
 }
 .lucky-gather { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
 .lucky-ghost { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
