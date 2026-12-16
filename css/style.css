@@ -497,66 +497,50 @@ img {
 .site-footer .lucky-token { width: 56px; height: 48px; }
 .lucky-token svg { display: block; width: 52px; height: 44px; filter: drop-shadow(0 2px 2px #2b252140); }
 .lucky-clue-handle { transition: transform 160ms var(--ease); }
-.grain-mark svg { display: block; width: 28px; height: 24px; filter: drop-shadow(0 1px 1px #2b252130); }
+.film-strip:not([hidden]) {
+  display: flex;
+  position: relative;
+  touch-action: pan-y pinch-zoom;
+  isolation: isolate;
+}
+.film-strip::before {
+  content: "";
+  position: absolute;
+  inset: 5px 0;
+  z-index: -1;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: repeating-linear-gradient(90deg, var(--ink) 0 4px, var(--paper) 4px 8px);
+  box-shadow: 0 1px 3px #2b252140;
+}
+.film-strip button svg {
+  width: 42px;
+  height: 24px;
+  background: var(--paper-raised);
+  color: var(--accent);
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+}
+.film-strip button:active svg, .film-strip button[aria-checked="true"] svg {
+  background: var(--accent);
+  color: var(--paper-raised);
+}
+.shake svg { filter: drop-shadow(0 1px 1px #2b252130); }
+.shake[aria-pressed="true"] svg { color: var(--accent); }
+.shake[aria-pressed="true"] rect { fill: var(--ink); }
 @media (hover: hover) and (pointer: fine) {
   .lucky-token:hover .lucky-clue-handle { transform: translateY(3px); }
+  .film-strip button:not([aria-checked="true"]):hover svg { color: var(--accent-deep); }
 }
-
-#film-tools {
-  width: min(14rem, 100vw - 2rem);
-  max-height: calc(100dvh - 2rem);
-  padding: .375rem;
-  color: var(--ink);
-  background: var(--paper-raised);
-  border: 1px solid var(--hairline);
-  border-radius: 1rem;
-  box-shadow: var(--shadow);
-  font-size: .9375rem;
-  font-weight: 500;
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .film-strip svg { transition: rotate 150ms var(--ease), translate 150ms var(--ease); }
+  .film-strip button:hover svg { translate: 0 -3px; rotate: -5deg; }
+  .film-strip button:last-child:hover svg { rotate: 5deg; }
 }
-@supports (position-area: top) {
-  #film-tools {
-    inset: auto;
-    position-area: top span-left;
-    margin: 0 0 .5rem;
-    justify-self: end;
-    position-try-fallbacks: flip-block;
-  }
+@media (max-width: 400px) {
+  .site-footer, .footer-secrets { gap: 0; }
+  .site-footer { padding-inline: 0; }
 }
-#film-tools button:not([hidden]) {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  min-height: 48px;
-  padding: .5rem .75rem;
-  color: inherit;
-  font: inherit;
-  border: 0;
-  border-radius: .625rem;
-  background: transparent;
-  cursor: pointer;
-}
-#film-tools button:is(:hover, :focus-visible) { background: var(--paper); }
-
-#film-tools span { color: var(--accent); font-size: 1.2rem; }
-#film-tools [role="switch"] span {
-  width: 2.125rem;
-  padding: 3px;
-  border-radius: 1rem;
-  background: var(--muted);
-}
-#film-tools [role="switch"] span::before {
-  content: "";
-  display: block;
-  width: .875rem;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: var(--paper-raised);
-}
-#film-tools [aria-checked="true"] span { background: var(--accent); }
-#film-tools [aria-checked="true"] span::before { margin-left: auto; }
-
 .logo-exit {
   position: absolute;
   z-index: 3;
@@ -571,12 +555,12 @@ img {
   font-size: 1.5rem;
   cursor: pointer;
 }
-.brand-button { touch-action: manipulation; }
+.brand-button { touch-action: pan-y pinch-zoom; }
 html:has(.is-catching) { overflow: hidden; }
 .site-shell:has(.is-catching)::before {
   content: "";
   position: fixed;
-  inset: 0;
+  inset: -20vh 0;
   z-index: 2;
   background: color-mix(in srgb, var(--paper) 88%, transparent);
 }
@@ -587,12 +571,6 @@ body:has(.is-catching) .toast {
   translate: 50% -50%;
   width: max-content;
 }
-#film-tools button:disabled { color: var(--muted); cursor: default; }
-#film-tools button:disabled span { visibility: hidden; }
-@media (prefers-reduced-motion: reduce) {
-  .is-catching .logo-piece { transition: none !important; }
-}
-
 .playlist-dialog {
   width: min(calc(100% - 2rem), 38rem);
   max-width: calc(100% - 2rem);
@@ -707,36 +685,47 @@ body:has(.is-catching) .toast {
   opacity: 0;
 }
 
-/* Catch the letters: the pieces fall out of the panel, so it stops clipping
-   and rises above the links. Each piece gets a fat invisible stroke as a
-   finger-sized grab target. */
-.logo-panel.is-catching {
-  z-index: 3;
-  overflow: visible;
+.logo-panel.is-catching { z-index: 3; }
+.is-catching .logo-piece { transition: none; transform: none; }
+.is-catching .logo-piece path {
+  stroke: currentColor;
+  fill-opacity: 0.09;
+  stroke-dasharray: 0.006 0.009;
+  stroke-opacity: 0.65;
+  stroke-width: 1.5;
+}
+.letter-board {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100dvh;
+  pointer-events: none;
+  fill: var(--accent);
+}
+.loose-letter {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
   touch-action: none;
 }
-
-.is-catching .logo-piece {
+.loose-letter svg {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.loose-letter:enabled {
+  pointer-events: auto;
   cursor: grab;
 }
-
-.is-catching .logo-piece path {
-  stroke-width: 28;
-}
-
-.logo-piece.is-held {
+.loose-letter.is-held {
+  z-index: 1;
   cursor: grabbing;
   filter: drop-shadow(0 6px 8px rgb(43 37 33 / 0.28));
 }
-
-.logo-ghost path {
-  fill: currentColor;
-  fill-opacity: 0.08;
-  stroke: currentColor;
-  stroke-dasharray: 0.006 0.009;
-  stroke-opacity: 0.55;
-  stroke-width: 1.5;
-  vector-effect: non-scaling-stroke;
+@media (prefers-reduced-motion: reduce) {
+  .letter-board, .loose-letter, .logo-panel.is-catching, .is-catching .brand-button, .is-catching .brand-mark { transition: none !important; }
 }
 
 .embed-shell {
@@ -840,10 +829,10 @@ body:has(.is-catching) .toast {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .brand-button:hover .logo-piece-1 { transform: translate3d(0, -0.2rem, 0) rotate(-1deg); }
-  .brand-button:hover .logo-piece-2 { transform: translate3d(0, 0.08rem, 0) rotate(0.8deg); }
-  .brand-button:hover .logo-piece-3 { transform: translate3d(0, -0.1rem, 0) rotate(-0.5deg); }
-  .brand-button:hover .logo-piece-4 { transform: translate3d(0, 0.15rem, 0) rotate(0.6deg); }
+  .logo-panel:not(.is-catching) .brand-button:hover .logo-piece-1 { transform: translate3d(0, -0.2rem, 0) rotate(-1deg); }
+  .logo-panel:not(.is-catching) .brand-button:hover .logo-piece-2 { transform: translate3d(0, 0.08rem, 0) rotate(0.8deg); }
+  .logo-panel:not(.is-catching) .brand-button:hover .logo-piece-3 { transform: translate3d(0, -0.1rem, 0) rotate(-0.5deg); }
+  .logo-panel:not(.is-catching) .brand-button:hover .logo-piece-4 { transform: translate3d(0, 0.15rem, 0) rotate(0.6deg); }
 
   .outpost-link:not(:has(.icon-motion)):hover {
     transform: translate3d(0, -0.2rem, 0);

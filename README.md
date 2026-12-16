@@ -39,13 +39,15 @@ Higgsfield toolbox source SHA-256: `bd7a00e8e4bd38d3a98789eaffb5f90f02b6e73047cb
 
 The miniature “Feeling lucky?” slot machine in the footer gathers the nine native link symbols into a physical three-reel machine in the same space. Each reel shows three rows; its center row is the winning payline. Click, press or drag the round handle down to choose a destination. Only the selected link appears as text. The × control or Escape disperses the symbols back to the grid. Long-pressing the BLUM logo is a second entrance.
 
-`js/lucky-machine.js` owns the closed/opening/idle/spinning/closing states and their bounded Web Animations. `js/lucky-artwork.js` clones trusted local art with unique mask/clip IDs; `js/lucky-reels.js` supplies the slower mechanical motion profile. `js/lucky-sounds.js` plays optional local samples after a lever action and cancels them on interruption. The film-frame button opens Film extras. A preference change, resize or hidden tab safely settles the current transition. Reduced motion is immediate. Without JavaScript all original links remain available. The generated cabinet and references are documented in [DESIGN.md](DESIGN.md).
+`js/lucky-machine.js` owns the closed/opening/idle/spinning/closing states and their bounded Web Animations. `js/lucky-artwork.js` clones trusted local art with unique mask/clip IDs; `js/lucky-reels.js` supplies the slower mechanical motion profile. `js/lucky-sounds.js` plays optional local samples after a lever action and cancels them on interruption. A preference change, resize or hidden tab safely settles the current transition. Reduced motion is immediate. Without JavaScript all original links remain available. The generated cabinet and references are documented in [DESIGN.md](DESIGN.md).
 
 ## Easter eggs
 
-Open the footer film frame for Darkroom (`grain`, saved locally) or Catch the letters (`bbb`). Tap a loose letter or drag it home. Keyboard players can activate the focused logo once per piece. Shake is optional. Only the explicit shake option requests device motion permission on systems that require it.
+Tap the mountain frame to flip the paper into Darkroom (`grain`, saved locally). Flick the filmstrip sideways or tap its loose letters to play Catch (`bbb`). Tap each piece or drag it into its outline. The focused logo also returns one letter per keyboard activation. The board keeps its progress when Safari’s bars move or the screen rotates.
 
-Triple-tap or triple-click BLUM for clay, or hold it for Lucky Links. Use × or Escape to leave a game. Resizing during Catch resets the logo so pieces cannot be stranded offscreen. Reduced motion keeps the letter puzzle still and substitutes the original message for clay.
+On motion-capable phones, tap the shaking phone beside the filmstrip to opt in for this page. Shake side to side to start Catch, or tap the phone again to stop listening. If permission is denied or the device supplies no samples, the filmstrip still works.
+
+Slide across BLUM or tap it three times for clay, then drag to sculpt. Hold the logo for Lucky Links. Use × or Escape to leave a game. Reduced motion keeps the letter puzzle still and substitutes the original message for clay.
 
 ## Journey map and checks
 

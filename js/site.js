@@ -73,7 +73,7 @@
 
   logoButton?.addEventListener('click', (event) => {
     // A long-press already opened Lucky Links; it is not a tap.
-    if (longPressed) {
+    if (longPressed && event.detail) {
       longPressed = false;
       return;
     }
@@ -93,6 +93,7 @@
       if (!reducedMotion.matches) {
         window.requestAnimationFrame(() => {
           window.requestAnimationFrame(() => {
+            if (catchGame || clayActive) return;
             logoButton.classList.add('is-replaying');
             replayFallbackTimer = window.setTimeout(finishLogoReplay, 1400);
           });
@@ -122,9 +123,9 @@
   // classic party pulse when motion is reduced or three.js can't load/run.
   const logoPanel = document.querySelector('.logo-panel');
   const logoExit = document.querySelector('.logo-exit');
-  const filmTools = document.querySelector('#film-tools');
-  const grain = filmTools.querySelector('[data-grain]');
-  const play = filmTools.querySelector('[data-catch]');
+  const film = document.querySelector('.film-strip');
+  const grain = film.querySelector('[data-grain-hint]');
+  const play = film.querySelector('[data-catch]');
   const stage = document.querySelector('[data-link-stage]');
   const footer = document.querySelector('.site-footer');
   let clayEggPromise;
@@ -183,7 +184,7 @@
   };
   logoExit.addEventListener('click', restoreLogo);
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !document.querySelector(':popover-open, dialog[open]')) restoreLogo();
+    if (event.key === 'Escape' && !document.querySelector('dialog[open]')) restoreLogo();
   });
 
   // Long-press remains a shortcut to the discoverable link slot machine.
@@ -217,13 +218,13 @@
   // phones open a context menu on long-press; Lucky Links owns that gesture
   logoButton?.addEventListener('contextmenu', (event) => event.preventDefault());
 
-  // Catch the letters: the film menu, "bbb" or a shake drops the pieces like
-  // Tetris blocks to drag back home. The game loads only when it fires.
+  // The strip, bbb and shake all enter the same puzzle.
   let catchGame = null;
 
   const startCatch = () => {
     if (catchGame || clayActive || !logoPanel || document.querySelector('dialog[open]')) return;
-    filmTools.hidePopover();
+    cancelPress();
+    const returnTo = document.activeElement;
     logoClicks = 0;
     catchGame = { stop: () => { catchGame = null; } };
     const pending = catchGame;
@@ -238,8 +239,10 @@
         window.scrollTo({ top: 0, behavior: 'instant' });
         stage.inert = true;
         footer.inert = true;
-        logoButton.focus({ preventScroll: true });
         logoExit.hidden = false;
+        logoPanel.classList.add('is-catching');
+        logoButton.setAttribute('aria-label', 'Return a letter');
+        logoButton.focus({ preventScroll: true });
         catchGame = catchLetters(document.querySelector('.brand-mark'), {
           onWin: () => logoParty('Rebuilt. blumblumblum, good as new.'),
           onEnd: () => {
@@ -249,9 +252,10 @@
             stage.inert = false;
             footer.inert = false;
             toast.classList.remove('is-visible');
+            logoButton.removeAttribute('aria-label');
+            if (returnTo instanceof HTMLButtonElement) returnTo.focus({ preventScroll: true });
           },
         });
-        logoPanel.classList.add('is-catching');
         showToast('Tap or drag the letters home.');
       },
       () => {
@@ -262,29 +266,74 @@
     );
   };
 
-  // A shake is a few hard jolts in quick succession. iOS only allows motion
-  // after a permission prompt from a deliberate opt-in.
-  let shakes = 0;
-  let shakeAt = 0;
-  let lastMotion;
-  const onMotion = ({ accelerationIncludingGravity: a }) => {
-    if (a?.x == null) return;
-    const jolt = lastMotion
-      ? Math.abs(a.x - lastMotion.x) + Math.abs(a.y - lastMotion.y) + Math.abs(a.z - lastMotion.z)
-      : 0;
-    lastMotion = { x: a.x, y: a.y, z: a.z };
-    const now = Date.now();
-    if (jolt < 24 || now - shakeAt < 120) return;
-    shakes = now - shakeAt < 900 ? shakes + 1 : 1;
-    shakeAt = now;
-    if (shakes >= 4) {
-      shakes = 0;
+  // Measure alternating peaks rather than the change between adjacent samples.
+  const shake = document.querySelector('[data-shake]');
+  const askForMotion = window.DeviceMotionEvent?.requestPermission;
+  let sensorTimer;
+  let gravity;
+  let peak;
+  const complete = sample => sample && [sample.x, sample.y, sample.z].every(Number.isFinite);
+  const onMotion = ({ acceleration, accelerationIncludingGravity }) => {
+    const linear = complete(acceleration);
+    const sample = linear ? acceleration : accelerationIncludingGravity;
+    if (!complete(sample)) return;
+    window.clearTimeout(sensorTimer);
+    if (document.hidden || catchGame || clayActive) {
+      peak = gravity = null;
+      return;
+    }
+    const now = performance.now();
+    const values = [sample.x, sample.y, sample.z];
+    if (!linear) {
+      gravity ??= values.slice();
+      values.forEach((value, i) => {
+        gravity[i] += (value - gravity[i]) * 0.12;
+        values[i] -= gravity[i];
+      });
+    }
+    const axis = values.reduce((best, v, i) => Math.abs(v) > Math.abs(values[best]) ? i : best, 0);
+    const value = values[axis];
+    if (Math.abs(value) < 8) return;
+    const gap = peak ? now - peak.time : Infinity;
+    if (gap < 65) return;
+    const reverse = gap < 420 && peak.axis === axis && value * peak.value < 0;
+    if (gap < 420 && !reverse) return;
+    peak = { time: now, axis, value, count: reverse ? peak.count + 1 : 1 };
+    if (peak.count === 3) {
+      peak = null;
       startCatch();
     }
   };
-  const listenForShake = () => window.addEventListener('devicemotion', onMotion);
-  const askForMotion = window.DeviceMotionEvent?.requestPermission;
-  if (!askForMotion && window.matchMedia('(pointer: coarse)').matches) listenForShake();
+  const stopShake = () => {
+    window.clearTimeout(sensorTimer);
+    window.removeEventListener('devicemotion', onMotion);
+    shake.setAttribute('aria-pressed', 'false');
+    gravity = peak = null;
+  };
+  const unavailable = () => {
+    stopShake();
+    showToast('Motion unavailable. Slide the film sideways to play.');
+  };
+  shake.hidden = !askForMotion && !(window.DeviceMotionEvent && navigator.maxTouchPoints);
+  shake.addEventListener('click', async () => {
+    if (shake.getAttribute('aria-pressed') === 'true') {
+      stopShake();
+      showToast('Shake off.');
+      return;
+    }
+    try {
+      if (askForMotion && await askForMotion.call(window.DeviceMotionEvent) !== 'granted') {
+        unavailable();
+        return;
+      }
+      shake.setAttribute('aria-pressed', 'true');
+      window.addEventListener('devicemotion', onMotion);
+      sensorTimer = window.setTimeout(unavailable, 3500);
+      showToast('Shake side to side to drop the letters.');
+    } catch {
+      unavailable();
+    }
+  });
 
   const saveDarkroom = (enabled) => {
     try {
@@ -305,7 +354,7 @@
 
     grain.setAttribute('aria-checked', String(enabled));
     saveDarkroom(enabled);
-    if (!filmTools.matches(':popover-open')) showToast(enabled ? 'Darkroom mode developed.' : 'Back into the daylight.');
+    showToast(enabled ? 'Darkroom mode developed.' : 'Back into the daylight.');
   };
 
   let keywordBuffer = '';
@@ -339,28 +388,53 @@
     }
   });
 
-  document.querySelector('[data-grain-hint]').hidden = false;
+  film.hidden = false;
   grain.setAttribute('aria-checked', String(root.dataset.darkroom === 'on'));
   grain.addEventListener('click', toggleDarkroom);
   play.addEventListener('click', startCatch);
-  if (askForMotion) {
-    const shake = filmTools.querySelector('[data-shake]');
-    shake.hidden = false;
-    shake.addEventListener('click', async () => {
-      filmTools.hidePopover();
-      try {
-        if (await askForMotion.call(window.DeviceMotionEvent) === 'granted') {
-          listenForShake();
-          shake.hidden = true;
-          showToast('Shake to catch the letters.');
-          return;
-        }
-      } catch {
-        // Device motion may be restricted even after a user gesture.
-      }
-      showToast('Motion unavailable. Choose “Catch the letters” instead.');
+
+  // Let vertical touch scroll normally. Only a sideways pull owns the click.
+  function pullSideways(target, artwork, activate) {
+    let pull;
+    let suppress = false;
+    const reset = () => {
+      pull = null;
+      artwork.style.removeProperty('translate');
+    };
+    target.addEventListener('pointerdown', event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      suppress = false;
+      if (clayActive || catchGame) return;
+      event.target.closest('button')?.setPointerCapture(event.pointerId);
+      pull = { x: event.clientX, y: event.clientY, id: event.pointerId };
     });
+    target.addEventListener('pointermove', event => {
+      if (pull?.id !== event.pointerId) return;
+      const dx = event.clientX - pull.x;
+      const dy = event.clientY - pull.y;
+      if (!suppress && Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) return reset();
+      if (!suppress && Math.abs(dx) < 8) return;
+      suppress = true;
+      if (!reducedMotion.matches) artwork.style.translate = Math.max(-18, Math.min(18, dx * 0.35)) + 'px';
+    });
+    target.addEventListener('pointerup', event => {
+      if (pull?.id !== event.pointerId) return;
+      const dx = event.clientX - pull.x;
+      const dy = event.clientY - pull.y;
+      reset();
+      if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) && (target !== logoButton || !longPressed)) activate();
+    });
+    target.addEventListener('pointercancel', reset);
+    target.addEventListener('lostpointercapture', event => {
+      if (event.pointerId === pull?.id) reset();
+    });
+    target.addEventListener('click', event => {
+      if (suppress && event.detail) event.stopImmediatePropagation();
+      suppress = false;
+    }, true);
   }
+  pullSideways(film, film, startCatch);
+  pullSideways(logoButton, document.querySelector('.brand-mark'), toggleClayEgg);
 
   const playlistOpen = document.querySelector('[data-playlist-open]');
   const playlistDialog = document.querySelector('#playlist-dialog');
