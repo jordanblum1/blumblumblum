@@ -482,7 +482,7 @@ img {
   letter-spacing: 0;
 }
 .footer-secrets { display: flex; align-items: center; gap: .4rem; }
-.site-footer button {
+.footer-secrets button:not([hidden]) {
   display: grid;
   width: 44px;
   height: 44px;
@@ -500,6 +500,97 @@ img {
 .grain-mark svg { display: block; width: 28px; height: 24px; filter: drop-shadow(0 1px 1px #2b252130); }
 @media (hover: hover) and (pointer: fine) {
   .lucky-token:hover .lucky-clue-handle { transform: translateY(3px); }
+}
+
+#film-tools {
+  width: min(14rem, 100vw - 2rem);
+  max-height: calc(100dvh - 2rem);
+  padding: .375rem;
+  color: var(--ink);
+  background: var(--paper-raised);
+  border: 1px solid var(--hairline);
+  border-radius: 1rem;
+  box-shadow: var(--shadow);
+  font-size: .9375rem;
+  font-weight: 500;
+}
+@supports (position-area: top) {
+  #film-tools {
+    inset: auto;
+    position-area: top span-left;
+    margin: 0 0 .5rem;
+    justify-self: end;
+    position-try-fallbacks: flip-block;
+  }
+}
+#film-tools button:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 48px;
+  padding: .5rem .75rem;
+  color: inherit;
+  font: inherit;
+  border: 0;
+  border-radius: .625rem;
+  background: transparent;
+  cursor: pointer;
+}
+#film-tools button:is(:hover, :focus-visible) { background: var(--paper); }
+
+#film-tools span { color: var(--accent); font-size: 1.2rem; }
+#film-tools [role="switch"] span {
+  width: 2.125rem;
+  padding: 3px;
+  border-radius: 1rem;
+  background: var(--muted);
+}
+#film-tools [role="switch"] span::before {
+  content: "";
+  display: block;
+  width: .875rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--paper-raised);
+}
+#film-tools [aria-checked="true"] span { background: var(--accent); }
+#film-tools [aria-checked="true"] span::before { margin-left: auto; }
+
+.logo-exit {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  border: 1px solid var(--hairline);
+  border-radius: 50%;
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+.brand-button { touch-action: manipulation; }
+html:has(.is-catching) { overflow: hidden; }
+.site-shell:has(.is-catching)::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+}
+body:has(.is-catching) .toast {
+  top: 55%;
+  bottom: auto;
+  right: 50%;
+  translate: 50% -50%;
+  width: max-content;
+}
+#film-tools button:disabled { color: var(--muted); cursor: default; }
+#film-tools button:disabled span { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .is-catching .logo-piece { transition: none !important; }
 }
 
 .playlist-dialog {
@@ -620,7 +711,7 @@ img {
    and rises above the links. Each piece gets a fat invisible stroke as a
    finger-sized grab target. */
 .logo-panel.is-catching {
-  z-index: 2;
+  z-index: 3;
   overflow: visible;
   touch-action: none;
 }

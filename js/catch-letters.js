@@ -1,7 +1,7 @@
 /*
  * Catch the letters: the four logo pieces tumble down the screen like Tetris
  * blocks, and dragging (or tapping) each one snaps it back into its slot.
- * Plain SVG, no three.js. Loaded on demand when "bbb" or a phone shake fires.
+ * Plain SVG, no three.js. Loaded on demand when the game starts.
  * Positions live in the CSS `translate`/`rotate` properties so the rotation
  * can ease upright while the translation tracks the finger 1:1.
  */
@@ -27,14 +27,17 @@ export function catchLetters(mark, { onWin, onEnd }) {
   // Each piece drops into its own lane at the bottom of the viewport, stepping
   // down and turning in quarter turns.
   const k = unitsPerPx();
+  const lane = Math.min(window.innerWidth / pieces.length, 240);
+  const left = (window.innerWidth - lane * pieces.length) / 2;
   const lanes = pieces.map((_, i) => i).sort(() => Math.random() - 0.5);
   pieces.forEach((piece, i) => {
     const box = piece.getBoundingClientRect();
     const turns = [-2, -1, 1, 2][Math.floor(Math.random() * 4)];
     const [w, h] = turns % 2 ? [box.height, box.width] : [box.width, box.height];
-    const lane = window.innerWidth / pieces.length;
-    const x = Math.min(Math.max(lane * (lanes[i] + 0.5), w / 2 + 8), window.innerWidth - w / 2 - 8);
-    const y = window.innerHeight - 20 - h / 2 - Math.random() * 36;
+    const size = Math.min(1, (lane - 12) / w, window.innerHeight * 0.29 / h);
+    const x = left + lane * (lanes[i] + 0.5);
+    const y = window.innerHeight * 0.81 - Math.random() * 12;
+    piece.style.scale = String(size);
     const ms = 900 + i * 140;
     piece.style.transition = `translate ${ms}ms steps(12, end) ${i * 110}ms, rotate ${ms}ms steps(${Math.abs(turns)}, end) ${i * 110}ms`;
     piece.style.translate = `${(x - box.left - box.width / 2) * k}px ${(y - box.top - box.height / 2) * k}px`;
@@ -43,7 +46,8 @@ export function catchLetters(mark, { onWin, onEnd }) {
 
   const goHome = (piece) => {
     piece.classList.add('is-home');
-    piece.style.transition = 'translate 260ms var(--ease), rotate 260ms var(--ease)';
+    piece.style.transition = 'translate 260ms var(--ease), rotate 260ms var(--ease), scale 260ms var(--ease)';
+    piece.style.removeProperty('scale');
     piece.style.translate = '0px 0px';
     piece.style.rotate = '0deg';
   };
@@ -55,7 +59,7 @@ export function catchLetters(mark, { onWin, onEnd }) {
     event.preventDefault();
     // pick it up wherever it is, even mid-fall
     const [x = 0, y = 0] = getComputedStyle(piece).translate.split(' ').map(parseFloat).filter((n) => !Number.isNaN(n));
-    drag = { piece, x, y, id: event.pointerId, startX: event.clientX, startY: event.clientY, k: unitsPerPx(), moved: false };
+    drag = { piece, x, y, origin: piece.style.translate, rotation: piece.style.rotate, id: event.pointerId, startX: event.clientX, startY: event.clientY, k: unitsPerPx(), moved: false };
     piece.classList.add('is-held');
     piece.style.transition = 'rotate 180ms var(--ease)';
     piece.style.translate = `${x}px ${y}px`;
@@ -71,16 +75,22 @@ export function catchLetters(mark, { onWin, onEnd }) {
   const onUp = (event) => {
     if (event.pointerId !== drag?.id) return;
     const [dx, dy] = offset(event);
-    const { piece, x, y, k: scale, moved } = drag;
+    const { piece, x, y, origin, rotation, k: scale, moved } = drag;
     drag = null;
     piece.classList.remove('is-held');
     // a tap sends it home; a drag has to land near the slot
-    if (moved && Math.hypot(x + dx * scale, y + dy * scale) > SNAP_PX * scale) return;
+    if (event.type === 'pointercancel' || (moved && Math.hypot(x + dx * scale, y + dy * scale) > SNAP_PX * scale)) {
+      piece.style.translate = origin;
+      piece.style.rotate = rotation;
+      return;
+    }
     goHome(piece);
     if (pieces.every(isHome)) stop(true);
   };
 
+  const reset = () => stop();
   const listen = (method) => {
+    window[method]('resize', reset);
     mark[method]('pointerdown', onDown);
     window[method]('pointermove', onMove);
     window[method]('pointerup', onUp);

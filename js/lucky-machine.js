@@ -283,7 +283,7 @@ if (machine && opener && links && stage && lever && arm && winner && status && b
   lever.addEventListener('lostpointercapture', () => { if (drag) resetDrag(); });
   document.addEventListener('blum:open-luck', event => show(event.detail?.from));
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') close();
+    if (event.key === 'Escape' && !document.querySelector(':popover-open, .is-catching, dialog[open]')) close();
   });
   reduced.addEventListener('change', () => { if (reduced.matches) settleMotion(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) settleMotion(); });

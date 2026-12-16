@@ -57,7 +57,7 @@ const pointer = async (page) => {
   };
 };
 
-test('clay egg: triple tap morphs into clay, squishes, and Esc exits', async ({ page }) => {
+test('clay egg: triple tap morphs into clay, squishes, and exits', async ({ page }) => {
   await open(page);
   const logo = page.locator('[data-logo-button]');
   const grab = await hit(page, '.logo-piece-1');
@@ -75,7 +75,8 @@ test('clay egg: triple tap morphs into clay, squishes, and Esc exits', async ({ 
   await page.waitForTimeout(500);
   await shot(page, 'clay-spin');
 
-  await page.keyboard.press('Escape');
+  if (isMobile()) await tap(page.getByRole('button', { name: 'Restore logo' }));
+  else await page.keyboard.press('Escape');
   await expect(page.locator('.logo-panel')).not.toHaveClass(/is-clay/);
 });
 
@@ -170,5 +171,65 @@ test('HTML-in-Canvas feature probe', async ({}, info) => {
     });
     console.log(`[html-in-canvas] ${channel ?? 'bundled chromium'} ${browser.version()} ${JSON.stringify(detect)}`);
     await browser.close();
+  }
+});
+
+test('film extras toggle the stored theme and play without typing or motion permission', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.motionRequests = 0;
+    Object.defineProperty(window, 'DeviceMotionEvent', { value: {
+      requestPermission: async () => { window.motionRequests++; return 'denied'; },
+    } });
+  });
+  await open(page);
+  const film = page.getByRole('button', { name: 'Film extras' });
+  const darkroom = page.getByRole('switch', { name: 'Darkroom' });
+  await tap(film);
+  await tap(darkroom);
+  await expect(darkroom).toBeChecked();
+  await expect(page.locator('html')).toHaveAttribute('data-darkroom', 'on');
+  await page.reload();
+  await tap(film);
+  await expect(darkroom).toBeChecked();
+  await tap(darkroom);
+  await expect(page.locator('html')).not.toHaveAttribute('data-darkroom');
+  await tap(page.getByRole('button', { name: 'Catch the letters' }));
+  await expect(page.locator('.logo-ghost')).toHaveCount(4);
+  expect(await page.evaluate(() => window.motionRequests)).toBe(0);
+  await tap(page.getByRole('button', { name: 'Restore logo' }));
+  await expect(page.locator('.logo-ghost')).toHaveCount(0);
+  await tap(film);
+  await tap(page.getByRole('button', { name: 'Enable shake to play' }));
+  await expect(page.locator('[data-toast]')).toContainText('Motion unavailable');
+  expect(await page.evaluate(() => window.motionRequests)).toBe(1);
+});
+
+test('letter targets stay separate on narrow and tablet screens and recover after rotation', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page);
+  for (const [width, height] of [[320, 568], [540, 720], [768, 1024], [1024, 768]]) {
+    await page.setViewportSize({ width, height });
+    await tap(page.locator('[data-grain-hint]'));
+    await tap(page.locator('[data-catch]'));
+    await expect(page.locator('.logo-ghost')).toHaveCount(4);
+    const boxes = await page.locator('.logo-piece').evaluateAll(pieces =>
+      pieces.map(piece => piece.getBoundingClientRect()).sort((a, b) => a.x - b.x));
+    for (const [i, box] of boxes.entries()) {
+      expect(box.left).toBeGreaterThanOrEqual(boxes[i - 1]?.right ?? 0);
+      expect(box.right).toBeLessThanOrEqual(width);
+      expect(box.bottom).toBeLessThanOrEqual(height);
+    }
+    if (width === 540) {
+      await page.setViewportSize({ width: height, height: width });
+    } else {
+      for (let i = 1; i <= 4; i++) {
+        const [x, y] = await hit(page, '.logo-piece-' + i);
+        if (isMobile()) await page.touchscreen.tap(x, y);
+        else await page.mouse.click(x, y);
+      }
+      await expect(page.locator('[data-toast]')).toContainText('Rebuilt');
+    }
+    await expect(page.locator('.logo-ghost')).toHaveCount(0);
+    await expect(page.locator('[data-link-stage]')).toHaveJSProperty('inert', false);
   }
 });
