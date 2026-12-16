@@ -237,7 +237,7 @@ test('a hidden tab settles the reels and cancels transient motion', async ({ pag
 test('the footer uses a slot-machine clue and opaque readable captions without glass containers', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('[data-lucky-open] svg')).toBeVisible();
-  await expect(page.locator('[data-grain-hint]')).toHaveAccessibleName('Film extras');
+  await expect(page.locator('[data-grain-hint]')).toHaveAccessibleName('Darkroom');
   await expect(page.getByText('developed by hand', { exact: true })).toHaveCount(0);
   await expect(page.locator('.site-footer')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   for (const theme of ['light', 'darkroom']) {
@@ -263,8 +263,9 @@ test('the footer uses a slot-machine clue and opaque readable captions without g
       expect(item.fits, theme + ': ' + item.label).toBe(true);
     }
   }
-  await page.locator('[data-grain-hint]').click();
   await expect(page.getByRole('switch', { name: 'Darkroom' })).toBeChecked();
+  await page.locator('[data-grain-hint]').click();
+  await expect(page.getByRole('switch', { name: 'Darkroom' })).not.toBeChecked();
 });
 
 test('the slower reels end in sequence and the ticket identifies the center winner', async ({ page }) => {
