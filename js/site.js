@@ -229,7 +229,7 @@
     catchGame = { stop: () => { catchGame = null; } };
     const pending = catchGame;
     finishLogoReplay();
-    import('./catch-letters.js').then(
+    import('./catch-letters.js?v=799bb57').then(
       ({ catchLetters }) => {
         if (catchGame !== pending) return;
         if (document.querySelector('dialog[open]')) {
